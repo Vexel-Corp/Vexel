@@ -1,0 +1,15 @@
+import System.*;
+
+public class Vexel {
+    public static void main(String[] args) {
+        int[] mem = new int[256];
+        int ch;
+
+        // Scan and type any character until stream ends
+        while ((ch = Console.Read()) != -1) {
+            if (ch == '>') mem[0]++;                // Vexel mechanic: increment
+            else if (ch == '.') Console.Write((char)mem[0]); // Vexel mechanic: print mem
+            else Console.Write((char)ch);           // Echo any typed character
+        }
+    }
+}
