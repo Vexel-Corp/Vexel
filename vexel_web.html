@@ -1,0 +1,134 @@
+<!-- vexel_web.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vexel Web Studio</title>
+    <style>
+        body {
+            margin: 0;
+            background-color: #0d0d12;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+        header {
+            padding: 12px 20px;
+            background: #16161e;
+            border-bottom: 1px solid #2a2a38;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .brand {
+            font-size: 1.5rem;
+            font-weight: bold;
+            background: linear-gradient(90deg, cyan, #a855f7, #ec4899);
+            -webkit-background-clip: text;
+            color: transparent;
+        }
+        button {
+            background: linear-gradient(90deg, #06b6d4, #8b5cf6);
+            color: white;
+            border: none;
+            padding: 8px 18px;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        button:hover {
+            opacity: 0.9;
+        }
+        .workspace {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+        .pane {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid #2a2a38;
+        }
+        .pane-title {
+            padding: 8px 15px;
+            background: #1c1c26;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #9ca3af;
+        }
+        textarea {
+            flex: 1;
+            background: #121218;
+            color: #f8f8f2;
+            border: none;
+            padding: 15px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 14px;
+            resize: none;
+            outline: none;
+        }
+        .syntax-bar {
+            padding: 10px 15px;
+            background: #16161e;
+            border-top: 1px solid #2a2a38;
+            font-family: monospace;
+            font-size: 13px;
+            max-height: 120px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+        iframe {
+            flex: 1;
+            border: none;
+            background: #ffffff;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="brand">VEXEL // Web Creation Studio</div>
+        <button id="run-btn">Compile & Render</button>
+    </header>
+
+    <div class="workspace">
+        <div class="pane">
+            <div class="pane-title">Vexel C-- Source</div>
+            <textarea id="vexel-editor" spellcheck="false">target byteorder little;
+import bits32 vexel_print;
+
+section "data" {
+    http_header: bits8[] "Content-Type: text/html\n\n\0";
+    html_open:   bits8[] "<!DOCTYPE html><html><body style='background:#121212; color:white; font-family:sans-serif; padding:2rem;'>\0";
+    heading:     bits8[] "<h1 style='background:linear-gradient(90deg, cyan, purple); -webkit-background-clip:text; color:transparent;'>Built with Vexel</h1>\0";
+    paragraph:   bits8[] "<p>Rendered live via the TypeScript Vexel Web Runtime.</p>\0";
+    html_close:  bits8[] "</body></html>\0";
+}
+
+export main;
+
+main() {
+    foreign "C" vexel_print(http_header);
+    foreign "C" vexel_print(html_open);
+    foreign "C" vexel_print(heading);
+    foreign "C" vexel_print(paragraph);
+    foreign "C" vexel_print(html_close);
+    return (0);
+}</textarea>
+            <div class="pane-title">Syntax Color Detector</div>
+            <div id="syntax-output" class="syntax-bar"></div>
+        </div>
+
+        <div class="pane">
+            <div class="pane-title">Live Web Output</div>
+            <iframe id="web-preview"></iframe>
+        </div>
+    </div>
+
+    <script type="module" src="./vexel_web.js"></script>
+</body>
+</html>
