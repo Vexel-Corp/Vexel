@@ -1,0 +1,191 @@
+// PolySourcer - Cellular GitHub Repository Timeline Reconstructor (.vxl)
+module PolySourcer
+import Core.Math
+import Core.Buffers
+import Core.IO
+
+const MAX_CELLS: u32 = 131072
+const MAX_MEMBRANE_LINKS: u32 = 262144
+const CELL_GROWTH_RATE: f32 = 0.045
+const MAGIC_SIGNATURE: u32 = 0x43454C4C
+
+enum CellOrganelleType {
+    NUCLEUS_ROOT = 0,
+    CYTOPLASM_DIR = 1,
+    RIBOSOME_SOURCE = 2
+}
+
+enum CommitAction {
+    MITOSIS_ADD = 0,
+    MUTATION_MODIFY = 1,
+    APOPTOSIS_DELETE = 2
+}
+
+struct Vec3 {
+    x: f32,
+    y: f32,
+    z: f32
+}
+
+struct BioCell {
+    cell_id: u32,
+    parent_id: u32,
+    organelle: CellOrganelleType,
+    position: Vec3,
+    velocity: Vec3,
+    radius: f32,
+    target_radius: f32,
+    alive: bool
+}
+
+struct MembraneLink {
+    source_cell: u32,
+    target_cell: u32,
+    tension: f32,
+    rest_length: f32
+}
+
+struct CommitPulse {
+    timestamp: u64,
+    action: CommitAction,
+    target_cell_id: u32,
+    byte_delta: i32
+}
+
+struct CellSystemHeader {
+    magic: u32,
+    version: u16,
+    cell_count: u32,
+    link_count: u32,
+    timeline_tick: u64
+}
+
+class PolySourcerEngine {
+    header: CellSystemHeader
+    cells: Buffer<BioCell>
+    links: Buffer<MembraneLink>
+    timeline: Buffer<CommitPulse>
+    pulse_count: u32
+
+    fn init() -> PolySourcerEngine {
+        let hdr = CellSystemHeader {
+            magic: MAGIC_SIGNATURE,
+            version: 110,
+            cell_count: 0,
+            link_count: 0,
+            timeline_tick: 0
+        }
+        return PolySourcerEngine {
+            header: hdr,
+            cells: Buffer<BioCell>.alloc(8192),
+            links: Buffer<MembraneLink>.alloc(16384),
+            timeline: Buffer<CommitPulse>.alloc(32768),
+            pulse_count: 0
+        }
+    }
+
+    fn spawn_cell(mut self, parent: u32, kind: CellOrganelleType, pos: Vec3, r: f32) -> u32 {
+        if self.header.cell_count >= MAX_CELLS {
+            return 0xFFFFFFFF
+        }
+        let id = self.header.cell_count
+        let cell = BioCell {
+            cell_id: id,
+            parent_id: parent,
+            organelle: kind,
+            position: pos,
+            velocity: Vec3 { x: 0.0, y: 0.0, z: 0.0 },
+            radius: 0.05,
+            target_radius: r,
+            alive: true
+        }
+        self.cells.write(id, cell)
+        self.header.cell_count += 1
+        return id
+    }
+
+    fn bind_membrane(mut self, src: u32, dst: u32, length: f32) -> u32 {
+        if self.header.link_count >= MAX_MEMBRANE_LINKS {
+            return 0xFFFFFFFF
+        }
+        let id = self.header.link_count
+        let link = MembraneLink {
+            source_cell: src,
+            target_cell: dst,
+            tension: 0.65,
+            rest_length: length
+        }
+        self.links.write(id, link)
+        self.header.link_count += 1
+        return id
+    }
+
+    fn queue_commit_pulse(mut self, ts: u64, act: CommitAction, cid: u32, delta: i32) {
+        let pulse = CommitPulse {
+            timestamp: ts,
+            action: act,
+            target_cell_id: cid,
+            byte_delta: delta
+        }
+        self.timeline.write(self.pulse_count, pulse)
+        self.pulse_count += 1
+    }
+
+    fn step_cellular_timeline(mut self, dt: f32) {
+        self.header.timeline_tick += 1
+        for i in 0..self.header.cell_count {
+            let mut c = self.cells.read(i)
+            if !c.alive {
+                continue
+            }
+            c.radius += (c.target_radius - c.radius) * CELL_GROWTH_RATE
+            c.position.x += c.velocity.x * dt
+            c.position.y += c.velocity.y * dt
+            c.position.z += c.velocity.z * dt
+            c.velocity.x *= 0.90
+            c.velocity.y *= 0.90
+            c.velocity.z *= 0.90
+            self.cells.write(i, c)
+        }
+        for k in 0..self.header.link_count {
+            let lnk = self.links.read(k)
+            let mut a = self.cells.read(lnk.source_cell)
+            let mut b = self.cells.read(lnk.target_cell)
+            let dx = b.position.x - a.position.x
+            let dy = b.position.y - a.position.y
+            let dz = b.position.z - a.position.z
+            let dist = Math.sqrt(dx * dx + dy * dy + dz * dz) + 0.0001
+            let force = (dist - lnk.rest_length) * lnk.tension * dt
+            a.velocity.x += (dx / dist) * force
+            a.velocity.y += (dy / dist) * force
+            a.velocity.z += (dz / dist) * force
+            b.velocity.x -= (dx / dist) * force
+            b.velocity.y -= (dy / dist) * force
+            b.velocity.z -= (dz / dist) * force
+            self.cells.write(lnk.source_cell, a)
+            self.cells.write(lnk.target_cell, b)
+        }
+    }
+
+    fn export_snapshot(self, out_path: str) -> bool {
+        let file = IO.open_write(out_path)
+        if !file.is_valid() {
+            return false
+        }
+        file.write_struct(self.header)
+        file.write_buffer(self.cells, self.header.cell_count)
+        file.write_buffer(self.links, self.header.link_count)
+        file.close()
+        return true
+    }
+}
+fn build_repo_cell_colony() -> bool {
+    let mut engine = PolySourcerEngine.init()
+    let nucleus = engine.spawn_cell(0, CellOrganelleType.NUCLEUS_ROOT, Vec3 { x: 0.0, y: 0.0, z: 0.0 }, 2.5)
+    let src_dir = engine.spawn_cell(nucleus, CellOrganelleType.CYTOPLASM_DIR, Vec3 { x: 1.5, y: 0.8, z: 0.0 }, 1.4)
+    engine.bind_membrane(nucleus, src_dir, 2.2)
+    engine.queue_commit_pulse(1733486400, CommitAction.MITOSIS_ADD, src_dir, 4096)
+    engine.step_cellular_timeline(0.016)
+    return engine.export_snapshot("polysourcer_colony.vxl")
+}
+          
