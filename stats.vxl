@@ -1,0 +1,14 @@
+let target_file = "hello.vxl";
+
+let bytes = fs.size(target_file);
+let lines = fs.lines(target_file);
+let total_metric = bytes + lines;
+
+print "File Size (bytes):";
+print bytes;
+
+print "Line Count:";
+print lines;
+
+print "Combined Metric (size + lines):";
+print total_metric;
